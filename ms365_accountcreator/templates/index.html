@@ -1,265 +1,112 @@
 <!doctype html>
-<html lang="en">
-
+<html lang="{{ lang }}">
 <head>
     <meta charset="utf-8">
-    <title>{{ gettext('Account Registration for Microsoft Teams for University of Stuttgart') }}</title>
-    <base href="{{url_for('default_route')}}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" type="text/css" href="{{url_for('static', filename='styles.css')}}">
-    <!--link rel="icon" type="image/x-icon" href="favicon.ico"-->
+    <link rel="icon" href="data:,">
+    <title>{{ gettext('Microsoft Teams account') }} · {{ gettext('University of Stuttgart') }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script defer src="{{ url_for('static', filename='signup.js') }}"></script>
 </head>
-
 <body>
-    <div class="title">
-        <div class="language-switcher">
-            <span>
-                <a href="{{url_for('default_route', lang='de')}}">de</a>
-                <span>/</span>
-                <a href="{{url_for('default_route', lang='en')}}">en</a>
-            </span>
+    <header>
+        <div class="masthead">
+            <div class="institution">{{ gettext('University of Stuttgart') }}</div>
+            <nav aria-label="{{ gettext('Language') }}">
+                {% for code, label in [('de', 'Deutsch'), ('en', 'English')] %}
+                <a lang="{{ code }}" hreflang="{{ code }}" href="{{ url_for('default_route', lang=code) }}"
+                   {% if code == lang %}aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </nav>
         </div>
-        <h1>{{ gettext('Account Registration for Microsoft Teams for University of Stuttgart') }}</h1>
-    </div>
-
-    <!-- Display a warning for all users still browing with IE because form validation will not work for them -->
-    <!--[if IE]>
-        <div>
-            <h2>{{ gettext('Internet Explorer is NOT supported!') }}</h2>
-            <p>{{ gettext('Please use a recent Firefox, Chrome, Edge or Safari browser to access this site!') }}</p>
+    </header>
+    <main>
+        <h1>{{ gettext('Microsoft Teams account') }}</h1>
+        <p class="intro">{{ gettext('Register for Microsoft Teams with your student email address.') }}</p>
+        <div class="layout">
+            <section class="panel" id="signup" aria-labelledby="form-title"
+                     data-verify="{{ url_api_endpoint_email_verification }}"
+                     data-confirm="{{ url_api_endpoint_email_confirmation }}"
+                     data-create="{{ url_api_endpoint_account_creation }}"
+                     data-error="{{ gettext('The request could not be completed. Please try again or contact support.') }}"
+                     data-code-error="{{ gettext('Check the code or request a new one.') }}"
+                     data-limit="{{ gettext('Too many requests. Please wait before trying again.') }}"
+                     data-proof-error="{{ gettext('Please verify your email address again.') }}"
+                     data-account-error="{{ gettext('We could not confirm that your account was created. Check your inbox before trying again. Contact support if you received no account details.') }}"
+                     data-in-progress="{{ gettext('A signup is already in progress for this address. Check your inbox or contact support.') }}"
+                     data-pending="{{ gettext('Please wait…') }}">
+                <p class="step" id="step-label">{{ gettext('Step 1 of 2') }}</p>
+                <h2 tabindex="-1" id="form-title">{{ gettext('Verify your email address') }}</h2>
+                <noscript><p>{{ gettext('Enable JavaScript in your browser to use this form.') }}</p></noscript>
+                <form id="email-form" method="post">
+                    <label for="email">{{ gettext('Student email address') }}</label>
+                    <input type="email" id="email" required autocomplete="email" spellcheck="false"
+                           autocapitalize="none" inputmode="email"
+                           aria-describedby="email-hint">
+                    <p class="hint" id="email-hint">{{ gettext('For example, st123456@stud.uni-stuttgart.de.') }}</p>
+                    <label class="choice"><input type="checkbox" required>
+                        <span>{{ gettext('I agree to the processing and storage of my student email address to verify it, send my account details and prevent duplicate accounts.') }}</span>
+                    </label>
+                    <details>
+                        <summary>{{ gettext('How is my email address used?') }}</summary>
+                        <p>{{ gettext('Detailed legal text email') }}</p>
+                        <p>{{ gettext('You can contact support to withdraw your consent and request deletion of your data.') }}</p>
+                    </details>
+                    <button class="primary" type="submit">{{ gettext('Send verification code') }}</button>
+                </form>
+                <form id="code-form" method="post" hidden data-title="{{ gettext('Check your inbox') }}">
+                    <p>{{ gettext('We sent a six-digit code to') }} <strong id="sent-address"></strong>.</p>
+                    <label for="code">{{ gettext('Verification code') }}</label>
+                    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                           pattern="[0-9]{6}" maxlength="6" required>
+                    <div class="actions">
+                        <button class="primary" type="submit">{{ gettext('Verify code') }}</button>
+                        <button class="text-button" type="button" id="restart">{{ gettext('Change address or request a new code') }}</button>
+                    </div>
+                </form>
+                <form id="account-form" method="post" hidden data-step="{{ gettext('Step 2 of 2') }}"
+                      data-title="{{ gettext('Create your account') }}">
+                    <p>{{ gettext('Email verified') }} · <strong id="verified-address"></strong></p>
+                    <div class="names">
+                        <div>
+                            <label for="first">{{ gettext('Name') }}</label>
+                            <input id="first" autocomplete="given-name" required>
+                        </div>
+                        <div>
+                            <label for="last">{{ gettext('Family Name') }}</label>
+                            <input id="last" autocomplete="family-name" required>
+                        </div>
+                    </div>
+                    <label class="choice"><input type="checkbox" required>
+                        <span>{{ gettext('I agree that my full name is sent to Microsoft and stored there to create my Teams account.') }}</span>
+                    </label>
+                    <details>
+                        <summary>{{ gettext('How is my name used?') }}</summary>
+                        <p>{{ gettext('The computer science department or its student representatives process your name and send it to Microsoft. Microsoft processes your name and account data at least until your account is deleted.') }}</p>
+                        <p><a href="https://privacy.microsoft.com/{{ 'de-de' if lang == 'de' else 'en-us' }}/privacystatement">{{ gettext('Microsoft Privacy Statement') }}</a></p>
+                        <p>{{ gettext('You can contact support to withdraw your consent and request deletion of your data.') }}</p>
+                    </details>
+                    <div class="actions">
+                        <button class="primary" type="submit">{{ gettext('Create Account') }}</button>
+                        <button class="text-button" type="button" id="restart-account">{{ gettext('Back to email verification') }}</button>
+                    </div>
+                </form>
+                <div id="success" hidden data-title="{{ gettext('Account created') }}">
+                    <p>{{ gettext('Check your student inbox for your sign-in details.') }}</p>
+                    <a href="https://teams.microsoft.com/">{{ gettext('Open Microsoft Teams') }}</a>
+                </div>
+                <p id="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+            </section>
+            <aside aria-labelledby="service">
+                <h2 id="service">{{ gettext('About this service') }}</h2>
+                <p>{{ gettext('The Department of Computer Science provides Microsoft Teams for teaching through its Microsoft 365 Education A1 license.') }}</p>
+                {% if support_email %}
+                <h3>{{ gettext('Support') }}</h3>
+                <p>{{ gettext('For questions about registration, consent or data deletion, email the support team.') }}</p>
+                <a href="mailto:{{ support_email }}">{{ support_email }}</a>
+                {% endif %}
+            </aside>
         </div>
-    <![endif]-->
-
-    <!-- Hide actial content for all users still browing with IE because form validation will not work for them -->
-    <![if !IE]>
-    <div class="form-container">
-        <!-- Explanation -->
-        <details id="step-0" open>
-            <summary>{{ gettext('Step 0') }}</summary>
-            <div class="details-content">
-                {{ gettext('Explanation and statement containing %(support)s', support=support_email)}}
-            </div>
-        </details>
-        <!-- Email Form -->
-        <details id="step-1" open>
-            <summary>{{ gettext('Step 1') }}</summary>
-            <form id="email-form" class="details-content" onsubmit="return emailSubmit(event);">
-                <div class="form-field">
-                    <label for="input-email">{{ gettext('Your st****** email address') }}</label>
-                    <input id="input-email" name="email" aria-describedby="input-email-note" type="email" placeholder="{{ gettext('st******@stud.uni-stuttgart.de') }}" pattern="{{email_regex}}" required>
-                    <span id="input-email-note" class="form-field-description">{{ gettext('You must use your st******@stud.uni-stuttgart.de email in this field.') }}</span>
-                </div>
-                <div class="form-field">
-                    <label for="input-consent-mail">
-                        <!-- Consent checkboxes MUST be marked as required! -->
-                        <input id="input-consent-mail" name="checkbox" aria-describedby="input-consent-mail-note" type="checkbox" required>
-                        {{ gettext('I consent that my st****** email is saved to prevent duplicate Account creation.') }}
-                    </label>
-                    <span id="input-consent-mail-note" class="form-field-description">{{ gettext('Detailed legal text email') }}</span>
-                </div>
-                <input type="submit" name="submit" value="{{ gettext('Next') }}">
-            </form>
-        </details>
-        <!-- Consent Form -->
-        <details id="step-2" class="inactive">
-            <summary>{{ gettext('Step 2') }}</summary>
-            <form id="consent-form" class="details-content" onsubmit="return consentSubmit(event);">
-                <div class="form-field">
-                    <label for="input-consent-teams">
-                        <!-- Consent checkboxes MUST be marked as required! -->
-                        <input id="input-consent-teams" name="checkbox" aria-describedby="input-consent-teams-note" type="checkbox" required>
-                        {{ gettext('I consent that my Name is used to create an Account for Microsoft Teams.') }}
-                    </label>
-                    <span id="input-consent-teams-note" class="form-field-description">{{ gettext('Detailed legal text teams') }}</span>
-                </div>
-                <input type="submit" name="submit" value="{{ gettext('Next') }}">
-            </form>
-        </details>
-        <!-- Name Form -->
-        <details id="step-3" class="inactive">
-            <summary>{{ gettext('Step 3') }}</summary>
-            <form id="name-form" class="details-content" onsubmit="return nameSubmit(event);">
-                <div class="form-field">
-                    <label for="input-first-name">{{ gettext('Name') }}</label>
-                    <input id="input-first-name" name="first" type="text" autocomplete="given-name" placeholder=" " required>
-                </div>
-                <div class="form-field">
-                    <label for="input-family-name">{{ gettext('Family Name') }}</label>
-                    <input id="input-family-name" name="first" type="text" autocomplete="family-name" placeholder=" " required>
-                </div>
-                <input id="name-form-submit" type="submit" name="submit" value="{{ gettext('Create Account') }}">
-            </form>
-        </details>
-        <details id="step-result" class="inactive">
-            <summary>{{ gettext('Result') }}</summary>
-            <div class="details-content">
-                <p id="result-spinner" class="spinner">{{ gettext('Awaiting API response:')}}</p>
-                <p id="result-text" hidden></p>
-            </div>
-        </details>
-    </div>
-    <![endif]>
-
-    <script>
-        const url_api_endpoint_email_verification = "{{url_api_endpoint_email_verification}}"
-        const url_api_endpoint_account_creation = "{{url_api_endpoint_account_creation}}"
-        const lang = "{{lang}}"
-
-        function postData(url = '', data = {}) {
-            return fetch(url, {
-                method: 'POST',
-                mode: 'cors',
-                cache: 'no-cache',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'lang': lang
-                },
-                body: JSON.stringify(data)
-            });
-        }
-
-        function postDataAndProcess(url = '', data = {}, on_success = function(data) {}, on_failure = function(message){}) {
-            let resp = null
-            postData(url, data)
-                .then(response => {
-                    resp = response
-                    if(response.status == 204) {
-                        //Empty body
-                        return response.text();
-                    }
-                    return response.json()
-                })
-                .then(data => {
-                    let response = resp
-                    let content = data
-                    if(response.status == 204) {
-                        on_success(null)
-                    }else if(response.ok) {
-                        on_success(content)
-                    } else {
-                        let status = response.status
-                        let message = ""
-                        if(status == 422) {
-                            if((! "errors" in content) || (! content.errors.constructor == Object)) throw "Data format invalid"
-                            for (let key in content.errors) {
-                                value = content.errors[key]
-                                if(! value.constructor == Object) throw "Data format invalid" //Check for dict/object
-                                for (let innerkey in value) {
-                                    innervalue = value[innerkey]
-                                    if (! Array.isArray(innervalue)) throw "Data format invalid"
-                                    for(let i in innervalue) {
-                                        if(message.length > 0 && message.charAt(message.length -1) != ' ') {
-                                            message += ' '
-                                        }
-                                        message += innervalue[i]
-                                    }
-                                }
-                            }
-                        } else {
-                            if (! "message" in content) {
-                                throw "Data format invalid"
-                            }
-                            message = content.message
-                        }
-                        on_failure(message)
-                    }
-                })
-                .catch(() => {
-                    on_failure("{{ gettext('There was an error while connecting to the server. Please try again later or contact the administrator of this site.') }}")
-                });
-        }
-
-        function emailSubmit(event) {
-            event.preventDefault();
-
-            const email = document.getElementById('input-email').value;
-
-            postDataAndProcess(url_api_endpoint_email_verification, {'email': email},
-                function(data) {
-                    if ((! "valid" in data) || (! "reason" in data)) {
-                        throw "Data format invalid"
-                    }
-                    if (data.valid) {
-                        document.getElementById('step-1').classList.add('done');
-                        const step2 = document.getElementById('step-2');
-                        step2.classList.remove('inactive');
-                        step2.setAttribute('open', '');
-                    } else {
-                        alert(data.reason)
-                    }
-                },
-                function(message) {
-                    alert(message)
-                }
-            )
-            return false;
-        }
-
-        function consentSubmit(event) {
-            event.preventDefault();
-
-            const emailForm = document.getElementById('email-form');
-            if (!(emailForm.reportValidity() || emailForm.checkValidity())) {
-                return;
-            }
-
-            document.getElementById('step-2').classList.add('done');
-
-            const step3 = document.getElementById('step-3');
-            step3.classList.remove('inactive');
-            step3.setAttribute('open', '');
-
-            return false;
-        }
-
-        function nameSubmit(event) {
-            event.preventDefault();
-
-            const emailForm = document.getElementById('email-form');
-            if (!(emailForm.reportValidity() || emailForm.checkValidity())) {
-                return;
-            }
-
-            const consentForm = document.getElementById('consent-form');
-            if (!(consentForm.reportValidity() || consentForm.checkValidity())) {
-                return;
-            }
-
-            // open result tab
-            const stepResult = document.getElementById('step-result');
-            stepResult.classList.remove('inactive');
-            stepResult.setAttribute('open', '');
-
-            const first_name = document.getElementById('input-first-name').value
-            const last_name = document.getElementById('input-family-name').value
-            const email = document.getElementById('input-email').value
-
-            const nameFormSubmit = document.getElementById('name-form-submit');
-            const resultSpinner = document.getElementById('result-spinner');
-            const resultText = document.getElementById('result-text');
-
-            nameFormSubmit.disabled = true;
-            resultSpinner.hidden = false;
-            resultText.hidden = true;
-
-            postDataAndProcess(url_api_endpoint_account_creation, {'firstName': first_name, 'lastName': last_name, 'email': email},
-                function(data) {
-                    document.getElementById('step-3').classList.add('done');
-                    resultSpinner.hidden = true;
-                    resultText.textContent = '{{ gettext("Your account was successfully created and an email with the password will be sent to your specified st****** email.") }}';
-                    resultText.hidden = false;
-                },
-                function(message) {
-                    resultSpinner.hidden = true;
-                    resultText.textContent = message;
-                    resultText.hidden = false;
-                    nameFormSubmit.disabled = false;
-                }
-            )
-
-            return false;
-        }
-    </script>
+    </main>
 </body>
-
 </html>

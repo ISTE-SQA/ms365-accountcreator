@@ -116,10 +116,7 @@ msgstr ""
 
 #: ms365_accountcreator/templates/index.html:58
 msgid "Detailed legal text email"
-msgstr ""
-"The e-mail address is processed and stored on servers of the computer "
-"science departement or the Fachgruppe Informatik and used to send an "
-"e-mail to it. This e-mail address will not be transferred to Microsoft."
+msgstr "The Department of Computer Science or its student representatives process and store your email address on their servers. They use it to contact you about registration. Your student email address stays with the department and its student representatives."
 
 #: ms365_accountcreator/templates/index.html:60
 #: ms365_accountcreator/templates/index.html:75

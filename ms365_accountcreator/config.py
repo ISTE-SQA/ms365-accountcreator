@@ -1,10 +1,9 @@
 """Module containing default config values."""
 
-from typing import Union, Type
 from numbers import Number
 
 
-class Config(object):
+class Config:
     DEBUG = False
     TESTING = False
     JWT_CLAIMS_IN_REFRESH_TOKEN = True
@@ -15,7 +14,7 @@ class Config(object):
 
     REVERSE_PROXY_COUNT = 0
 
-    LOGGING_CONFIGS = ['logging_config.json']
+    LOGGING_CONFIGS = ('logging_config.json',)
 
     JSON_SORT_KEYS = False
     JSONIFY_PRETTYPRINT_REGULAR = False
@@ -25,8 +24,7 @@ class Config(object):
 
     GENERATED_PASSWORD_BYTES = 8
 
-    # Should be regex compatible with https://docs.python.org/3/library/re.html
-    # as well as https://www.w3schools.com/TAGS/att_input_pattern.asp
+    # Python regular expression matched against the complete lowercase address.
     EMAIL_ADDRESS_FILTER = ".*"
 
     GRAPH_API_AUTH_AUTHORITY = "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000"
@@ -34,11 +32,24 @@ class Config(object):
     GRAPH_API_AUTH_PUBKEY_THUMBPRINT = "0000000000000000000000000000000000000000"
     GRAPH_API_AUTH_PRIVKEY_PATH = "/path/to/ms365AccountCreator.key"
 
+    GRAPH_API_TIMEOUT = 10
+
+    SIGNUP_CHALLENGE_TTL = 600
+    SIGNUP_VERIFICATION_TTL = 600
+    SIGNUP_CODE_MAX_ATTEMPTS = 5
+    SIGNUP_SEND_WINDOW = 600
+    SIGNUP_SENDS_PER_EMAIL = 3
+    SIGNUP_SENDS_PER_IP = 8
+    SIGNUP_SENDS_GLOBAL = 100
+    MAX_CONTENT_LENGTH = 16 * 1024
+
     GRAPH_API_USER_MAIL_DOMAIN = "example.onmicrosoft.com"
-    GRAPH_API_GROUPS_FOR_NEW_USERS = ["00000000-0000-0000-0000-000000000000"]
+    GRAPH_API_GROUPS_FOR_NEW_USERS = ("00000000-0000-0000-0000-000000000000",)
 
     MAIL_SERVER_HOST = ""
     MAIL_SERVER_PORT = 25
+    MAIL_SERVER_TIMEOUT = 10
+    MAIL_SERVER_CA_FILE = None
     MAIL_SERVER_SSL = False
     MAIL_SERVER_STARTTLS = True
     MAIL_SERVER_LOGIN = True
@@ -69,7 +80,7 @@ class DebugConfig(Config):
 
     DEBUG_DONT_CONNECT_TO_API = True
 
-    LOGGING_CONFIGS = ['logging_config.json', 'logging_config_debug.json']
+    LOGGING_CONFIGS = ('logging_config.json', 'logging_config_debug.json')
 
     # do not propagate exceptions in debug mode
     # this makes it hard to test the api and an api client at the same time
@@ -81,7 +92,7 @@ class TestingConfig(Config):
     TESTING = True
 
 
-def coerce_value_to(value: Union[str, Number, bool], target_type: Union[Type[str], Type[Number], Type[bool], Type[int], Type[float]]):
+def coerce_value_to(value: str | Number | bool, target_type: type[str] | type[Number] | type[bool] | type[int] | type[float]):
     """Coearce a config value to the given target type if possible."""
     if isinstance(value, target_type):
         return value
@@ -106,7 +117,6 @@ def coerce_value_to(value: Union[str, Number, bool], target_type: Union[Type[str
     if target_type == int:
         if isinstance(value, bool):
             return 1 if value else 0
-        if isinstance(value, str):
-            if value.isdecimal():
-                return int(value)
+        if isinstance(value, str) and value.isdecimal():
+            return int(value)
     raise ValueError(f'Could not coerce {value} to {target_type}.')

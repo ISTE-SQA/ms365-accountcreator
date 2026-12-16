@@ -123,11 +123,7 @@ msgstr ""
 
 #: ms365_accountcreator/templates/index.html:58
 msgid "Detailed legal text email"
-msgstr ""
-"Die Email Addresse wird auf Servern Fachbereichs und/oder der Fachgruppe "
-"Informatik verarbeitet und gespeichert. Außerdem wird eine E-Mail an die "
-"angegebene Addresse geschickt. Die Email Addresse wird nicht an Microsoft"
-" übertragen."
+msgstr "Der Fachbereich Informatik oder die Fachgruppe Informatik verarbeitet und speichert deine E-Mail-Adresse auf eigenen Servern und verwendet sie für die Registrierung. Deine studentische E-Mail-Adresse bleibt beim Fachbereich und der Fachgruppe."
 
 #: ms365_accountcreator/templates/index.html:60
 #: ms365_accountcreator/templates/index.html:75
@@ -212,3 +208,148 @@ msgstr ""
 #~ msgid "Consent needed"
 #~ msgstr "Es muss zugestimmt werden um fortfahren zu können"
 
+
+msgid "Microsoft Teams account"
+msgstr "Microsoft-Teams-Konto"
+
+msgid "University of Stuttgart"
+msgstr "Universität Stuttgart"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Register for Microsoft Teams with your student email address."
+msgstr "Registriere dich mit deiner studentischen E-Mail-Adresse für Microsoft Teams."
+
+msgid "The request could not be completed. Please try again or contact support."
+msgstr "Die Anfrage ist fehlgeschlagen. Versuche es erneut oder wende dich an den Support."
+
+msgid "Check the code or request a new one."
+msgstr "Prüfe den Code oder fordere einen neuen an."
+
+msgid "Too many requests. Please wait before trying again."
+msgstr "Zu viele Anfragen. Bitte warte etwas, bevor du es erneut versuchst."
+
+msgid "Please verify your email address again."
+msgstr "Bitte bestätige deine E-Mail-Adresse erneut."
+
+msgid "Please wait…"
+msgstr "Bitte warten…"
+
+msgid "Step 1 of 2"
+msgstr "Schritt 1 von 2"
+
+msgid "Verify your email address"
+msgstr "E-Mail-Adresse bestätigen"
+
+msgid "Enable JavaScript in your browser to use this form."
+msgstr "Aktiviere JavaScript in deinem Browser, um dieses Formular zu verwenden."
+
+msgid "Student email address"
+msgstr "Studentische E-Mail-Adresse"
+
+msgid "For example, st123456@stud.uni-stuttgart.de."
+msgstr "Zum Beispiel st123456@stud.uni-stuttgart.de."
+
+msgid "I agree to the processing and storage of my student email address to verify it, send my account details and prevent duplicate accounts."
+msgstr "Ich bin damit einverstanden, dass meine studentische E-Mail-Adresse verarbeitet und gespeichert wird, um sie zu bestätigen, mir meine Zugangsdaten zu senden und doppelte Konten zu verhindern."
+
+msgid "How is my email address used?"
+msgstr "Wie wird meine E-Mail-Adresse verwendet?"
+
+msgid "You can contact support to withdraw your consent and request deletion of your data."
+msgstr "Du kannst dich an den Support wenden, um deine Einwilligung zu widerrufen und deine Daten löschen zu lassen."
+
+msgid "Send verification code"
+msgstr "Bestätigungscode senden"
+
+msgid "Check your inbox"
+msgstr "Posteingang prüfen"
+
+msgid "We sent a six-digit code to"
+msgstr "Wir haben einen sechsstelligen Code an folgende Adresse gesendet"
+
+msgid "Verification code"
+msgstr "Bestätigungscode"
+
+msgid "Verify code"
+msgstr "Code bestätigen"
+
+msgid "Change address or request a new code"
+msgstr "Adresse ändern oder neuen Code anfordern"
+
+msgid "Step 2 of 2"
+msgstr "Schritt 2 von 2"
+
+msgid "Create your account"
+msgstr "Konto erstellen"
+
+msgid "Email verified"
+msgstr "E-Mail-Adresse bestätigt"
+
+msgid "I agree that my full name is sent to Microsoft and stored there to create my Teams account."
+msgstr "Ich bin damit einverstanden, dass mein vollständiger Name an Microsoft übermittelt und dort gespeichert wird, um mein Teams-Konto zu erstellen."
+
+msgid "How is my name used?"
+msgstr "Wie wird mein Name verwendet?"
+
+msgid "The computer science department or its student representatives process your name and send it to Microsoft. Microsoft processes your name and account data at least until your account is deleted."
+msgstr "Der Fachbereich Informatik oder die Fachgruppe Informatik verarbeitet deinen Namen und übermittelt ihn an Microsoft. Microsoft verarbeitet deinen Namen und deine Kontodaten mindestens so lange, bis dein Konto gelöscht wird."
+
+msgid "Microsoft Privacy Statement"
+msgstr "Datenschutzerklärung von Microsoft"
+
+msgid "Account created"
+msgstr "Konto erstellt"
+
+msgid "Check your student inbox for your sign-in details."
+msgstr "Deine Zugangsdaten erhältst du in deinem studentischen Postfach."
+
+msgid "Open Microsoft Teams"
+msgstr "Microsoft Teams öffnen"
+
+msgid "About this service"
+msgstr "Über diesen Dienst"
+
+msgid "The Department of Computer Science provides Microsoft Teams for teaching through its Microsoft 365 Education A1 license."
+msgstr "Der Fachbereich Informatik stellt Microsoft Teams für die Lehre über seine Lizenz für Microsoft 365 Education A1 bereit."
+
+msgid "Support"
+msgstr "Support"
+
+msgid "For questions about registration, consent or data deletion, email the support team."
+msgstr "Bei Fragen zur Registrierung, zur Einwilligung oder zur Löschung deiner Daten schreib bitte an den Support."
+
+msgid "Your Microsoft 365 signup code"
+msgstr "Dein Bestätigungscode für Microsoft 365"
+
+#, python-format
+msgid "Your Microsoft 365 signup code is %(code)s. It expires in %(minutes)s minutes."
+msgstr "Dein Bestätigungscode für Microsoft 365 lautet %(code)s. Er ist %(minutes)s Minuten gültig."
+
+msgid "We could not confirm that your account was created. Check your inbox before trying again. Contact support if you received no account details."
+msgstr "Wir konnten die Kontoerstellung nicht bestätigen. Prüfe deinen Posteingang, bevor du es erneut versuchst. Wende dich an den Support, falls du keine Zugangsdaten erhalten hast."
+
+msgid "A signup is already in progress for this address. Check your inbox or contact support."
+msgstr "Für diese Adresse läuft bereits eine Registrierung. Prüfe deinen Posteingang oder wende dich an den Support."
+
+msgid "Back to email verification"
+msgstr "Zurück zur E-Mail-Bestätigung"
+
+msgid "A signup for this mailbox is already in progress."
+msgstr "Für dieses Postfach läuft bereits eine Registrierung."
+
+msgid "Too many code requests. Try again later."
+msgstr "Zu viele Code-Anfragen. Versuche es später erneut."
+
+msgid "The verification code is invalid or has expired."
+msgstr "Der Bestätigungscode ist ungültig oder abgelaufen."
+
+msgid "The email verification has expired or is invalid."
+msgstr "Die E-Mail-Bestätigung ist abgelaufen oder ungültig."
+
+msgid "Signup is temporarily unavailable."
+msgstr "Die Registrierung ist vorübergehend nicht verfügbar."
+
+msgid "Error with SMTP Server"
+msgstr "Die E-Mail konnte nicht zugestellt werden."

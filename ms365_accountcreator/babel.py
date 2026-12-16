@@ -1,8 +1,8 @@
 """Module for setting up Babel support for flask app."""
 
-from typing import Optional
 from flask import Flask, request
-from flask_babel import Babel, refresh as flask_babel_refresh
+from flask_babel import Babel
+from flask_babel import refresh as flask_babel_refresh
 from werkzeug.datastructures import LanguageAccept
 
 """The list of locales to support."""
@@ -11,7 +11,6 @@ SUPPORTED_LOCALES = ["de", "en"]
 BABEL = Babel()
 
 
-@BABEL.localeselector
 def get_locale():
     # try to guess the language from the user accept
     # header the browser transmits. We support SUPPORTED_LOCALES The best match wins.
@@ -30,5 +29,5 @@ def inject_lang_from_header():
 
 def register_babel(app: Flask):
     """Register babel to enable translations for this app."""
-    BABEL.init_app(app)
+    BABEL.init_app(app, locale_selector=get_locale)
     app.before_request(inject_lang_from_header)

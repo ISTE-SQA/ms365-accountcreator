@@ -1,14 +1,15 @@
 """Module containing all API related code of the project."""
 
-from typing import Dict
+
+import marshmallow as ma
 from flask import Flask
 from flask.helpers import url_for
 from flask.views import MethodView
-import marshmallow as ma
-from flask_smorest import Api, Blueprint as SmorestBlueprint
+from flask_smorest import Api
+from flask_smorest import Blueprint as SmorestBlueprint
+
 from .util import MaBaseSchema
 from .v1_api import API_V1
-from .jwt import SECURITY_SCHEMES
 
 """A single API instance. All api versions should be blueprints."""
 ROOT_API = Api(spec_kwargs={"title": "ms365_accountcreator API", "version": "v1.0"})
@@ -30,7 +31,7 @@ ROOT_ENDPOINT = SmorestBlueprint(
 @ROOT_ENDPOINT.route("/")
 class RootView(MethodView):
     @ROOT_ENDPOINT.response(200, ApiRootSchema())
-    def get(self) -> Dict[str, str]:
+    def get(self) -> dict[str, str]:
         """Get the Root API information containing the links to all versions of this api."""
         return {
             "title": ROOT_API.spec.title,
@@ -41,10 +42,6 @@ class RootView(MethodView):
 def register_root_api(app: Flask):
     """Register the API with the flask app."""
     ROOT_API.init_app(app)
-
-    # register security schemes in doc
-    for name, scheme in SECURITY_SCHEMES.items():
-        ROOT_API.spec.components.security_scheme(name, scheme)
 
     # register API blueprints (only do this after the API is registered with flask!)
     ROOT_API.register_blueprint(ROOT_ENDPOINT)
