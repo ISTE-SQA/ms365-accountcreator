@@ -1,27 +1,173 @@
-name: ci
+name: CI
 
 on:
+  pull_request:
   push:
-    branches:
-      - 'master'
+    branches: [master]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LOCAL_IMAGE: ms365-accountcreator:ci
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  docker:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      archive-id: ${{ steps.upload.outputs.artifact-id }}
+      archive-sha256: ${{ steps.archive.outputs.sha256 }}
     steps:
-      -
-        name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      -
-        name: Login to DockerHub
-        uses: docker/login-action@v3 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      -
-        name: Build and push
-        id: docker_build
-        uses: docker/build-push-action@v6
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          push: true
-          tags: fius/ms365-accountcreator:latest
+          version: '0.13.15'
+          # setup-uv v10.4.2 has no bundled checksum for 0.13.15; pin the official release digest.
+          checksum: '0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab'
+          require-checksums: true
+          python-version: '3.12'
+          enable-cache: false
+          github-token: ''
+
+      - name: Lint and test
+        run: |
+          uv sync --locked --no-install-project
+          uv run --no-sync ruff check .
+          uv run --no-sync pybabel compile -d ms365_accountcreator/translations
+          uv run --no-sync python -m pytest
+
+      - name: Build the release image
+        run: |
+          docker buildx build --platform linux/amd64 --target runtime \
+            --load --tag "$LOCAL_IMAGE" .
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$LOCAL_IMAGE")" = linux/amd64
+
+      - name: Smoke-test Gunicorn with a read-only root filesystem
+        run: |
+          export JWT_SECRET_KEY
+          JWT_SECRET_KEY=$(openssl rand -hex 32)
+          container=$(docker run --detach --platform linux/amd64 --network none --read-only \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777 \
+            --tmpfs /app-mnt:rw,noexec,nosuid,nodev,uid=10001,gid=10001,mode=0700 \
+            --env JWT_SECRET_KEY --env MODE=TEST \
+            --env SQLALCHEMY_DATABASE_URI=sqlite:////app-mnt/smoke.sqlite \
+            "$LOCAL_IMAGE")
+          unset JWT_SECRET_KEY
+          trap 'docker rm --force "$container" >/dev/null' EXIT
+          docker exec -i "$container" python - <<'PY'
+          import gettext
+          import os
+          import ssl
+          import time
+          from pathlib import Path
+          from tempfile import TemporaryFile
+          from urllib.error import HTTPError, URLError
+          from urllib.request import urlopen
+
+          assert (os.getuid(), os.getgid()) == (10001, 10001)
+          assert ssl.create_default_context().cert_store_stats()['x509_ca'] > 0
+          for directory in ('/tmp', '/app-mnt'):
+              with TemporaryFile(dir=directory):
+                  pass
+
+          translations = Path('ms365_accountcreator/translations')
+          catalogs = list(translations.glob('*/LC_MESSAGES/*.po'))
+          assert catalogs
+          for catalog in catalogs:
+              with catalog.with_suffix('.mo').open('rb') as compiled:
+                  gettext.GNUTranslations(compiled)
+
+          for attempt in range(30):
+              try:
+                  with urlopen('http://127.0.0.1:8080/', timeout=6) as response:
+                      assert response.status == 200
+              except HTTPError:
+                  raise
+              except (URLError, TimeoutError):
+                  if attempt == 29:
+                      raise
+                  time.sleep(1)
+              else:
+                  break
+          for path, status in (("/healthz", 204), ("/readyz", 204), ("/de", 200), ("/en", 200)):
+              with urlopen("http://127.0.0.1:8080" + path, timeout=3) as response:
+                  assert response.status == status
+          PY
+
+      - name: Scan the tested image archive with Trivy
+        id: archive
+        run: |
+          docker buildx build --platform linux/amd64 --target scanner \
+            --load --tag ms365-accountcreator-trivy:ci .
+          archive="$RUNNER_TEMP/image.tar"
+          docker save --output "$archive" "$LOCAL_IMAGE"
+          docker run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            --mount "type=bind,source=$archive,target=/scan/image.tar,readonly" \
+            ms365-accountcreator-trivy:ci image --input /scan/image.tar \
+            --cache-dir /tmp/trivy \
+            --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress
+          sha256=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the tested image for publishing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'ISTE-SQA/ms365-accountcreator'
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'ISTE-SQA/ms365-accountcreator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/iste-sqa/ms365-accountcreator
+    steps:
+      - name: Download the tested image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.archive-id }}
+          path: ${{ runner.temp }}/release
+
+      - name: Verify and load the scanned archive
+        env:
+          EXPECTED_SHA256: ${{ needs.verify.outputs.archive-sha256 }}
+        run: |
+          archive="$RUNNER_TEMP/release/image.tar"
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$archive" | sha256sum --check --strict
+          docker load --input "$archive"
+
+      - name: Publish to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          for tag in "sha-$GITHUB_SHA" latest; do
+            docker tag "$LOCAL_IMAGE" "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done

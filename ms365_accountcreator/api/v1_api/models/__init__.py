@@ -1,12 +1,11 @@
 """Module containing all schemas of the API."""
 
 import marshmallow as ma
-from marshmallow import validate
 from flask_babel import gettext
+from marshmallow import validate
 
-from ...util import MaBaseSchema, meta
 from ....babel import SUPPORTED_LOCALES
-
+from ...util import MaBaseSchema, meta
 from .account_creation import *
 from .email_verification import *
 

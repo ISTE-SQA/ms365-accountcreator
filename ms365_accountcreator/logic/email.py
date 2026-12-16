@@ -1,73 +1,66 @@
-"""
-The logic for sending emails
-"""
-from typing import Dict
+"""Verified TLS transport for signup mail."""
 
 import smtplib
-from logging import Logger, getLogger
+import ssl
+from contextlib import suppress
 from email.message import EmailMessage
 
 from flask_babel import gettext
 
+
 class Email:
-    """
-    Class for sending emails
-    """
-    config: Dict = {}
-    logger: Logger = None
-    def __init__(self, config: Dict):
-        """
-        Create a new email class.
-        Arguments:
-         * config: A dict with configuration variables
-        """
+    def __init__(self, config: dict):
         self.config = config
-        self.logger = getLogger(__name__)
 
-    def send_email(self, recipient_address: str, subject: str, body: str):
-        """
-        Sends a email with the given body and subject the the given address.
-        """
-        log_msg = "mail to " + recipient_address + " with subject " + subject + " and body " + body
-        if self.config['DEBUG_DONT_SEND_MAIL']:
-            self.logger.info("Not sending mail, becaue we are debugging. Would send " + log_msg)
+    def send_email(self, recipient: str, subject: str, body: str):
+        if self.config["DEBUG_DONT_SEND_MAIL"]:
             return
+        implicit_tls = self.config["MAIL_SERVER_SSL"]
+        starttls = self.config["MAIL_SERVER_STARTTLS"]
+        if implicit_tls == starttls:
+            raise smtplib.SMTPException("Configure exactly one SMTP TLS mode")
+
+        message = EmailMessage()
+        message.set_content(body)
+        message["Subject"] = subject
+        message["From"] = self.config["MAIL_SENDING_ADDRESS"]
+        message["To"] = recipient
+
+        host, port = self.config["MAIL_SERVER_HOST"], self.config["MAIL_SERVER_PORT"]
+        timeout = self.config["MAIL_SERVER_TIMEOUT"]
+        context = ssl.create_default_context(cafile=self.config["MAIL_SERVER_CA_FILE"])
+        if implicit_tls:
+            smtp = smtplib.SMTP_SSL(host, port, timeout=timeout, context=context)
         else:
-            self.logger.debug("Sending " + log_msg)
+            smtp = smtplib.SMTP(host, port, timeout=timeout)
+        try:
+            if starttls:
+                smtp.starttls(context=context)
+                smtp.ehlo()
+            if self.config["MAIL_SERVER_LOGIN"]:
+                smtp.login(self.config["MAIL_SERVER_USER"], self.config["MAIL_SERVER_PW"])
+            smtp.send_message(message)
+        finally:
+            # A disconnect after the DATA acknowledgement cannot undo successful delivery.
+            with suppress(OSError):
+                smtp.close()
 
+    def send_verification_code(self, recipient: str, code: str, ttl_seconds: int):
+        self.send_email(
+            recipient,
+            gettext("Your Microsoft 365 signup code"),
+            gettext(
+                "Your Microsoft 365 signup code is %(code)s. It expires in %(minutes)s minutes.",
+                code=code, minutes=(ttl_seconds + 59) // 60,
+            ),
+        )
 
-        host = self.config["MAIL_SERVER_HOST"]
-        port = self.config["MAIL_SERVER_PORT"]
-
-        smtp: smtplib.SMTP
-
-        if self.config["MAIL_SERVER_SSL"]:
-            smtp = smtplib.SMTP_SSL(host, port)
-        else:
-            smtp = smtplib.SMTP(host, port)
-
-        smtp.ehlo_or_helo_if_needed()
-
-        if self.config["MAIL_SERVER_STARTTLS"]:
-            smtp.starttls()
-
-        if self.config["MAIL_SERVER_LOGIN"]:
-            smtp.login(self.config["MAIL_SERVER_USER"], self.config["MAIL_SERVER_PW"])
-
-        msg = EmailMessage()
-        msg.set_content(body)
-        msg['Subject'] = subject
-        msg['From'] = self.config["MAIL_SENDING_ADDRESS"]
-        msg['To'] = recipient_address
-        smtp.send_message(msg)
-
-
-    def send_registraion_email(self, recipient_address: str, username: str, password: str):
-        """
-        Sends the registration email to the given recipient,
-        containing the given token_url for mail verification
-        """
-        self.send_email(recipient_address,
-                        gettext("registration mail subject"),
-                        gettext("registration mail body with %(username)s and %(password)s",
-                                username=username, password=password))
+    def send_registration_email(self, recipient: str, username: str, password: str):
+        self.send_email(
+            recipient,
+            gettext("registration mail subject"),
+            gettext(
+                "registration mail body with %(username)s and %(password)s",
+                username=username, password=password,
+            ),
+        )

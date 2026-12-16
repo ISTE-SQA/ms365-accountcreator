@@ -2,9 +2,11 @@
 This module contains the root namespace
 """
 from dataclasses import dataclass
+
 from flask.helpers import url_for
-from flask_smorest import Blueprint
 from flask.views import MethodView
+from flask_smorest import Blueprint
+
 from .models import RootSchema
 
 API_V1 = Blueprint("api-v1", __name__, url_prefix="/api/v1", description="The root of the api.")

@@ -1,236 +1,71 @@
-# MS365-Accountcreator
-A small python flask server to allow users to sign up to a Microsoft Azure Tenant using the Microsoft Graph API.
+# Microsoft 365 Accountcreator
 
-[![Open source](https://img.shields.io/badge/OpenSource-github-green.svg)](https://github.com/FIUS/MS365-Accountcreator)
-[![GitHub license](https://img.shields.io/github/license/FIUS/MS365-Accountcreator.svg)](https://github.com/FIUS/MS365-Accountcreator/blob/master/LICENSE)
-[![Docker Cloud Build Status](https://img.shields.io/docker/cloud/build/fius/ms365-accountcreator)](https://hub.docker.com/r/fius/ms365-accountcreator)
-
-## Installation
-This project is a flask app, which should be deployed using a wsgi server.
-
-### Manual
-See the flask wsgi documentation for instrcutions. \
-The required packages need to be installed: \
-`poetry install` \
-The name of the module is `ms365_accountcreator`.
-The name of the callable is `APP`. \
-Please make sure the environment variable `JWT_SECRET_KEY` is set to something sensible or the `JWT_SECRET_KEY` is configured in the config.
-
-### Docker
-This project can be deployed using docker with the following command:
-`docker run -p 80:80 -e JWT_SECRET_KEY="put a random secret here" fius/ms365-accountcreator`
-
-During the first run you need to create the db with `docker exec <container name> pipenv run flask create_db`
-
-You can mount a host directory into `/app-mnt` to have the database persistent.
-You can alse create the file `ms365-accountcreator.conf` in that directory to configure the application.
-
-Some defaults are different when deployed using a container than otherwise. See [docker](docker) for the exact changes.
-
-The container is based on [tiangolo/uwsgi-nginx-flask-docker](https://github.com/tiangolo/uwsgi-nginx-flask-docker). See the documentation there for finetuning.
-
-### Reverseproxy
-This project can run behind a reverse proxy with the help of [ProxyFix](https://werkzeug.palletsprojects.com/en/1.0.x/middleware/proxy_fix/). \
-ProxyFix uses the headers set by the reverseproxy to adjust the wsgi environment accordingly. For more info visit their website. \
-The number of trusted reverse proxies can be configured using the [REVERSE_PROXY_COUNT](#reverse_proxy_count) config or environment variable.
-
-### Custom UI texts
-If you want to deploy this project but use your own translations, follow the steps detailed in [Changing translations](#changing-translations). \
-Note: You need to setup the development environment as detailed in [Development](#development) for this.
-
-Then just replace the existing `messages.mo` files with the ones you generated.
-
-For deployment with a docker container this may be done by mounting an external directory over `/app/translations`.
-
-## Configuration
-The confuration is done through flask. \
-The configuration can contain configuration options for flask itself, the various flask extensions, the database engine (called SQLALCHEMY) and for this project itself.\
-For the flask and SQLALCHEMY configuration please check the respective documentation ([flask](https://flask.palletsprojects.com/en/1.1.x/config/#builtin-configuration-values), [SQLALCHEMY](https://flask-sqlalchemy.palletsprojects.com/en/2.x/config/), ...)\
-For the defaults of any variables and a complete list of variables introduced by this project see [config.py](ms365_accountcreator/config.py).
-
-The configuration files must be actual Python files, where values are asigned to constants.
-
-The app will load the config in this order:
- * The config variabel `MODE` is read from the environment.
-   * Supported values are `PRODUCTION`, `DEBUG`, `TEST`
-   * If there is no such environment variable `PRODUCTION` is assumed
- * Based on the mode the default values are read from [config.py](ms365_accountcreator/config.py).
- * The file `/etc/ms365_accountcreator.conf` is read.
- * The file `instance/ms365_accountcreator.conf` relative to the current working directory is read.
- * If the environment variable `CONFIG_FILE` is set, the file specified in that variable is read
- * The following config variables are read directly from the environment:
-   * `SQLALCHEMY_DATABASE_URI`
-   * `JWT_SECRET_KEY`
-   * `REVERSE_PROXY_COUNT`
-
-Later loads overwrite values from previous loads.
-Here are an explanation of some of the most important environment variables
-
-### General
-Some important general variables
-#### `SQLALCHEMY_DATABASE_URI`
-The URI for the database. \
-See [the flask-sqlalchemy doku](https://flask-sqlalchemy.palletsprojects.com/en/2.x/config/#connection-uri-format) for more info.
-
-#### `REVERSE_PROXY_COUNT`
-The number of reverseproxies to trust. \
-This is used to set each of the options for number of `X-Forward-**` headers ProxyFix should trust. \
-See [the ProxyFix doku](https://werkzeug.palletsprojects.com/en/1.0.x/middleware/proxy_fix/) for more info.
-
-#### `LOGGING_CONFIGS`
-This is a list of json files to configure [python logging](https://docs.python.org/3/library/logging.config.html). They are merged into one big dict and then loaded as the pyhton logging configuration. For an example see [the default logging config](logging_config.json)
-
-#### `DEBUG_DONT_CONNECT_TO_API`
-This disables the connection to the graph api when set to `True`.
-
-#### `GENERATED_PASSWORD_BYTES`
-The number of bytes generated for the passwords. \
-The generated bytes will be url encoded and appended to a static prefix. \
-The prefix is to prevent Micrsoft from rejecting the password because requirements are not fullfilled.
-
-#### `EMAIL_ADDRESS_FILTER`
-A regular expression to filter what mails are allowed. \
-Should be regex compatible with https://docs.python.org/3/library/re.html as well as https://www.w3schools.com/TAGS/att_input_pattern.asp
-
-#### `SUPPORT_EMAIL`
-The email address the frontend shows as the support address.
-
-### Graph API Configuration
-This project uses the Micrsoft Graph API to actually create the users.
-Some configuration is neccessary for it, especially for the authentication.
-
-To authenticate against the Graph API, OAuth2 with a client certificate is used.
-For that an app needs to be registered with your Microsoft Azure Active Directory Tenant. \
-To do this go to [the azure portal](portal.azure.com) and naviagte to `Azure Active Directory` (in the left sidepanel) and then to `App Registrations`.
-There create a new Registration with a fitting name, and support for Accounts in this organizational directory only (Single tenant) and without a redirect URI. \
-Then you should be taken to the Overview page of the new app.
-Here you can see the `Application (client) ID`, which you need to put in the config as `AUTH_CLIENT_ID`. \
-You should also see the `Directory (tenant) ID`, which needs to be appended to `https://login.microsoftonline.com/` and the result put in the config as `AUTH_AUTHORITY`. \
-Now generate the key pair for authentication using [openssl](https://www.openssl.org/):
-``` bash
-# Generate key
-openssl genrsa -out ms365AccountCreator.key 2048
-# Generate certificate request, fill out as you see fit
-openssl req -new -key ms365AccountCreator.key -out ms365AccountCreator.csr
-# Generate certificate
-openssl x509 -req -days 3650 -in ms365AccountCreator.csr -signkey ms365AccountCreator.key -out ms365AccountCreator.crt
-```
-Upload the `ms365AccountCreator.crt` file to the azure portal under `Certificates and Secrets` and copy the generated thumbprint to the config as `AUTH_PUBKEY_THUMBPRINT`. \
-For more details see [this example](https://github.com/Azure-Samples/ms-identity-python-daemon/tree/master/2-Call-MsGraph-WithCertificate).
-
-#### `GRAPH_API_AUTH_AUTHORITY`
-The authority URL of your Azure AD tenant. Prepend `https://login.microsoftonline.com/` to your `Directory (tenant) ID`.
-Alternatively: Go to tab endpoints of the app, copy OAuth 2.0 authorization endpoint (v2) and remove everything after the UUID part.
-
-#### `GRAPH_API_AUTH_CLIENT_ID`
-The id of the app registered with Azure AD. See Overview page of the app (`Application (client) ID`).
-
-#### `GRAPH_API_AUTH_PUBKEY_THUMBPRINT`
-The thumbprint generated by Azure AD when you upload the public key of your keypair.
-
-#### `GRAPH_API_AUTH_PRIVKEY_PATH`
-The path to the private key of your keypair.
-
-#### `GRAPH_API_USER_MAIL_DOMAIN`
-The mail domain to use for the created users.
-Example: `example.onmicrosoft.com`
-
-#### `GRAPH_API_GROUPS_FOR_NEW_USERS`
-A list of uids of groups to which to new users should be added.\
-These can be obtained in the azure portal under groups.
-
-### Mailserver configuration
-The generated password will be sent to the users via mail. \
-For this to work we need access to a smtp server. \
-That can be configured with the following variables.
-
-#### `MAIL_SERVER_HOST`
-The hostname / ip address of the smtp server.
-
-#### `MAIL_SERVER_PORT`
-The port of the smtp server.
-
-#### `MAIL_SERVER_SSL`
-Whether to use a SSL encrypted connection. \
-Attention: don't confuse with `MAIL_SERVER_STARTTLS`.
-
-#### `MAIL_SERVER_STARTTLS`
-Whether to use the STARTTLS protocol to upgrade the connection to ecnrypted once it has been established. \
-Attention: don't confuse with `MAIL_SERVER_SSL`
-
-#### `MAIL_SERVER_LOGIN`
-Whether to login to the smtp server. \
-If this is `False`, the variables `MAIL_SERVER_USER` and `MAIL_SERVER_PW` are not used.
-
-#### `MAIL_SERVER_USER`
-The username to login in to the smtp server. \
-Not used if `MAIL_SERVER_LOGIN` is `False`
-
-#### `MAIL_SERVER_PW`
-The password to login in to the smtp server. \
-Not used if `MAIL_SERVER_LOGIN` is `False`
-
-#### `MAIL_SENDING_ADDRESS`
-The address to set as sending address. \
-Make sure the user you logged in with is allowed to use this address.
+A Flask service for self-service Microsoft Teams registration. Students confirm control of an eligible email address before the service creates an account in Microsoft Entra ID, assigns the configured groups and student license, and sends the sign-in details to the verified mailbox.
 
 ## Development
-Here are some steps on how to setup the development environment for this project.
 
-### Getting the sources
-Download or clone the sources from github.com/FIUS/MS365-Accountcreator
+Use Python 3.12 and uv. Run these commands from the repository root.
 
-### Prerequesits
-- python >= 3.7
-- poetry [for that python version]
-
-### Preparations:
-```shell
-# Setup pipenv and install dependencies
-poetry install
-#pipenv install #when not wanting dev depedencies.
+```sh
+uv sync --frozen
+uv run --frozen pybabel compile -d ms365_accountcreator/translations
+uv run --frozen python -m pytest
+uv run --frozen ruff check .
 ```
 
-### Start server for development:
+For a local preview, set `MODE=DEBUG` and provide an isolated SQLite database. Set `DEBUG_DONT_SEND_MAIL = True` in a local configuration file to suppress delivery. Mock delivery captures mailbox codes in the test suite. For an interactive end-to-end test, use a dedicated test mailbox and a verified TLS SMTP relay.
 
-First start:
-```shell
-export FLASK_APP=ms365_accountcreator
-export FLASK_DEBUG=1  # to enable autoreload
-export MODE=debug
-# export MODE=production
-# export MODE=test
-
-poetry run babel-compile
-
-poetry run flask create_db
-
-# start server
-poetry run flask run
+```sh
+export MODE=DEBUG
+export CONFIG_FILE="$PWD/instance/ms365_accountcreator.conf"
+uv run --frozen flask --app ms365_accountcreator:APP create_db
+uv run --frozen flask --app ms365_accountcreator:APP run --host 127.0.0.1
 ```
 
-Subsequent starts:
-```shell
-poetry run flask run
+The `create_db` command creates missing tables and preserves existing registrations. Keep the local configuration outside version control. Run production with the supplied container or a WSGI server such as Gunicorn. [Container deployment](docker/README.md)
+
+## Configuration
+
+Configuration files contain Python assignments and must be writable only by trusted operators. The app loads mode defaults, `/etc/ms365_accountcreator.conf`, the Flask instance's `ms365_accountcreator.conf`, then the file selected by `CONFIG_FILE`. Environment values for `SQLALCHEMY_DATABASE_URI`, `JWT_SECRET_KEY`, `REVERSE_PROXY_COUNT`, `MAIL_SERVER_HOST` and `MAIL_SERVER_CA_FILE` take precedence. Supported modes are `PRODUCTION` (default), `DEBUG` and `TEST`. [Default values and complete option list](ms365_accountcreator/config.py)
+
+| Area | Configuration |
+| --- | --- |
+| Registration | Set `EMAIL_ADDRESS_FILTER` to a Python regular expression that matches the full eligible address in lowercase. Set `SUPPORT_EMAIL` to the support mailbox. |
+| Storage and signing | Use persistent storage for `SQLALCHEMY_DATABASE_URI` and configure a stable, high-entropy `JWT_SECRET_KEY` from the deployment's secret store. All workers must share both. Changing the signing secret invalidates open challenges and verification proofs. |
+| Proxy | Set `REVERSE_PROXY_COUNT` to the exact number of trusted forwarding proxies. Accept application traffic only through those proxies when relying on forwarded client addresses. |
+| Verification | `SIGNUP_CHALLENGE_TTL` and `SIGNUP_VERIFICATION_TTL` are seconds. `SIGNUP_CODE_MAX_ATTEMPTS` limits guesses per challenge. `SIGNUP_SENDS_PER_EMAIL`, `SIGNUP_SENDS_PER_IP` and `SIGNUP_SENDS_GLOBAL` are limits within `SIGNUP_SEND_WINDOW`. |
+| Microsoft Graph | Configure a single-tenant app registration, upload its public certificate and mount the matching private key read-only. Set `GRAPH_API_AUTH_AUTHORITY`, `GRAPH_API_AUTH_CLIENT_ID`, `GRAPH_API_AUTH_PUBKEY_THUMBPRINT` and `GRAPH_API_AUTH_PRIVKEY_PATH`. Set `GRAPH_API_USER_MAIL_DOMAIN`, `GRAPH_API_GROUPS_FOR_NEW_USERS` and `GRAPH_API_TIMEOUT`. Authorize the configured user creation, provisioning and rollback operations in the target tenant. |
+| Mail | Configure `MAIL_SERVER_HOST`, `MAIL_SERVER_PORT`, `MAIL_SENDING_ADDRESS` and `MAIL_SERVER_TIMEOUT`. Enable exactly one of `MAIL_SERVER_STARTTLS` or `MAIL_SERVER_SSL` for verified TLS. Set `MAIL_SERVER_CA_FILE` when the relay uses a private CA. If the relay requires SMTP authentication, enable `MAIL_SERVER_LOGIN` and supply `MAIL_SERVER_USER` and `MAIL_SERVER_PW` from the secret store. |
+| Passwords and logs | `GENERATED_PASSWORD_BYTES` sets the random input size for the initial password. `LOGGING_CONFIGS` selects the logging configuration files. Keep signup IDs and directory object IDs in restricted operations logs, and keep email bodies, proofs, passwords and personal data out of request logging. |
+
+## API flow
+
+1. Submit an eligible `email` to `POST /api/v1/email-verification`. A successful response contains `valid` and `challengeId`. The user receives a six-digit code by email. A rate-limited response carries HTTP 429 and a `Retry-After` header.
+2. Submit `challengeId` and the six-digit `code` as a string to `POST /api/v1/email-verification/confirm`. A successful response contains a short-lived `verificationToken`.
+3. Submit `email`, `firstName`, `lastName` and `verificationToken` to `POST /api/v1/account_creation`. The API binds proof to the mailbox and reserves it for a single creation attempt. HTTP 204 confirms that the credential email was accepted by the relay and registration was recorded.
+
+The browser keeps proofs in memory. API clients should also keep codes and proofs out of URLs, logs and persistent storage.
+
+## Failed signup and recovery
+
+A failure before directory creation leaves the mailbox eligible for a fresh challenge once the failed operation is recorded. After provisioning begins, the service records progress and compensates for failures using the exact object ID returned by Graph. A database acknowledgement failure requires reading back the committed state before cleanup can proceed.
+
+Use a restricted operator session with the running service's configuration and database. Run `flask --app ms365_accountcreator:APP signup_pending` to list in-flight registrations and cases needing review. Compare the saved state, the application logs, directory audit events and delivery records for the same signup before considering any manual action.
+
+| State | Operator action |
+| --- | --- |
+| `rollback_required` | Confirm the recorded directory object belongs to this failed signup. After authorization, run `flask --app ms365_accountcreator:APP signup_retry_rollback <challenge_id>`. The command retries removal of the recorded object and marks the signup failed after confirmed removal or absence. |
+| `creation_unknown` or interrupted provisioning | Reconcile the original directory operation by its actor, exact time window, target ID and delivery evidence. If Graph activity logs are available, match the request’s client-request-id to the UUID form of the signup challenge ID. Hold the signup while the outcome is uncertain. A similar username or a password timestamp is insufficient to identify the object. Preserve any active or already delivered account and obtain approval for a targeted correction using the saved state. |
+| `complete` | Use the existing account's recovery path for delivery or access problems. |
+
+Verify each recovery with the directory, registration database and mailbox. A fresh registration should create one account and one completed registration. Keep confirmed existing accounts intact when repeating the check.
+
+## Translations
+
+English and German catalogs live in `ms365_accountcreator/translations/<language>/LC_MESSAGES/messages.po`. When UI strings change, extract and update the catalogs, review the translations and recompile them.
+
+```sh
+uv run --frozen pybabel extract -F babel.cfg -o messages.pot ms365_accountcreator
+uv run --frozen pybabel update -i messages.pot -d ms365_accountcreator/translations
+uv run --frozen pybabel compile -d ms365_accountcreator/translations
 ```
-
-### Shell.nix
-
-Instead of the previous step the file shell.nix can be used with the program nix-shell:
-```shell
-nix-shell
-```
-Then everything is set up for you and you only need to start the server:
-```shell
-flask run
-```
-
-### Managing translations
-The translations are used by [flask-babel](https://flask-babel.tkte.ch/) to be able to show the user translated texts. It uses [babel](http://babel.pocoo.org/en/latest/) and [gettext](https://docs.python.org/3/library/gettext.html) under the hood.
-
-#### Changing translations
-To change a translation go to [translations](ms365_accountcreator/translations/), find the langauge to change, go to `LC_MESSAGES` and edit `messages.po`.
-After editing `messages.po` run the command `poetry run pybabel compile -d ms365_accountcreator/translations` to recompile the translations, so the updated version can be used.
-
-#### Adding translations
-When you want to add new texts to be translated, just use the `gettext()` method with an appropriate argument and run `poetry run pybabel extract -F babel.cfg -o messages.pot .` and `poetry run pybabel update -i messages.pot -d ms365_accountcreator/translations`. This will update the `messages.po` files for all langauges. Then follow the steps in [Changing translations](#changing-translations) to add a translation for the new text to each language.

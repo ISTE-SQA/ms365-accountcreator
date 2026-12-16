@@ -1,12 +1,11 @@
 """
 Module for logging
 """
-from sys import modules
-
+from json import load
 from logging import Logger, getLogger
 from logging.config import dictConfig
+from sys import modules
 
-from json import load
 from flask import Flask
 from flask.logging import create_logger
 
@@ -22,8 +21,7 @@ def dict_merge(a, b):
     if not isinstance(b, dict):
         return b
     result = a
-    for key in b.keys():
-        value = b[key]
+    for key, value in b.items():
         if key in result and isinstance(result[key], dict):
             result[key] = dict_merge(result[key], value)
         else:
@@ -37,8 +35,8 @@ def init_logging(app: Flask):
     result_dict = {}
 
     for config_file in app.config['LOGGING_CONFIGS']:
-        file_handle = open(config_file, 'r')
-        new_dict = load(file_handle)
+        with open(config_file, encoding='utf-8') as file_handle:
+            new_dict = load(file_handle)
         result_dict = dict_merge(result_dict, new_dict)
 
     dictConfig(result_dict)
@@ -53,4 +51,3 @@ def get_logging():
     Get the logging module
     """
     return THIS
-    

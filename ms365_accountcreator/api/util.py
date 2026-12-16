@@ -1,19 +1,5 @@
 """Module containing utilities for flask smorest APIs."""
-from typing import Any
-from flask_smorest import Blueprint
 import marshmallow as ma
-
-from .jwt import JWTMixin
-
-class SecurityBlueprint(Blueprint, JWTMixin):
-    """Blueprint that is aware of jwt tokens and how to document them.
-
-    Use this Blueprint if you want to document security requirements for your api.
-    """
-
-    def __init__(self, *args: Any, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._prepare_doc_cbks.append(self._prepare_security_doc)
 
 
 def camelcase(s: str) -> str:
@@ -36,6 +22,5 @@ def meta(description, **kwargs):
     result = {}
     if description is not None:
         result["description"] = description
-    for kw in kwargs:
-        result[kw] = kwargs[kw]
+    result.update(kwargs)
     return result
